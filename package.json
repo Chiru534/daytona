@@ -1,0 +1,13 @@
+{
+  "name": "daytona-hub",
+  "version": "1.0.0",
+  "description": "Minimal web dashboard for Daytona sandboxes",
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "dev": "node --env-file=.env server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.21.0"
+  }
+}

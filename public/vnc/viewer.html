@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>VNC</title>
+<style>
+  body { margin: 0; background: #000; height: 100vh; overflow: hidden; }
+  #screen { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<script type="module">
+import RFB from './core/rfb.js';
+
+const params = new URLSearchParams(location.search);
+const sandboxId = params.get('sandboxId');
+const port = params.get('port') || '5900';
+const password = params.get('password');
+
+const url = `ws://${location.host}/vnc-proxy?sandboxId=${sandboxId}&port=${port}`;
+
+const rfb = new RFB(document.getElementById('screen'), url, {
+  credentials: { password }
+});
+rfb.scaleViewport = params.get('scale') === 'true';
+rfb.viewOnly = params.get('view_only') === 'true';
+rfb.addEventListener('connect', () => document.title = 'VNC - Connected');
+rfb.addEventListener('disconnect', (e) => {
+  document.title = 'VNC - Disconnected';
+  console.log('VNC disconnect', e.detail);
+});
+rfb.addEventListener('clipboard', (e) => {
+  navigator.clipboard.writeText(e.detail.text).catch(() => {});
+});
+</script>
+</body>
+</html>

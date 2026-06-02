@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevOps Sandbox</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, sans-serif; background: #0f1117; color: #e1e4e8; height: 100vh; overflow: hidden; }
+  .card { background: #161b22; border-bottom: 1px solid #30363d; padding: 10px 16px; display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 16px; white-space: nowrap; }
+  .sub { font-size: 10px; color: #8b949e; font-family: monospace; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .status-running { background: #23863620; color: #3fb950; }
+  .status-stopped { background: #da363320; color: #f85149; }
+  .status-starting { background: #d2992220; color: #d29922; }
+  .status-notfound { background: #da363320; color: #f85149; }
+  .status-running .status-dot { background: #3fb950; box-shadow: 0 0 6px #3fb950; }
+  .status-stopped .status-dot, .status-starting .status-dot { background: #d29922; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 12px; border: none; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; text-decoration: none; transition: .15s; white-space: nowrap; }
+  .btn-primary { background: #6c63ff; color: #fff; }
+  .btn-primary:hover { background: #5a52e0; }
+  .btn-outline { background: transparent; border: 1px solid #30363d; color: #c9d1d9; }
+  .btn-outline:hover { border-color: #6c63ff; color: #6c63ff; }
+  .btn-outline.active { background: #6c63ff20; border-color: #6c63ff; color: #6c63ff; }
+  .btn-success { background: #238636; color: #fff; }
+  .btn-success:hover { background: #2ea043; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .tab-bar { display: flex; gap: 2px; }
+  .tab-btn { padding: 6px 12px; border: 1px solid transparent; background: transparent; color: #8b949e; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; }
+  .tab-btn:hover { border-color: #30363d; color: #c9d1d9; }
+  .tab-btn.active { background: #6c63ff20; border-color: #6c63ff; color: #6c63ff; }
+  .tab-content { display: none; height: calc(100vh - 48px); }
+  .tab-content.active { display: flex; flex-direction: column; }
+  .desktop-frame { flex: 1; overflow: hidden; background: #000; }
+  .desktop-frame iframe { width: 100%; height: 100%; border: none; display: block; }
+  .cmd-box { padding: 12px; overflow-y: auto; }
+  .cmd-box textarea { width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 10px; color: #e1e4e8; font-size: 13px; font-family: monospace; min-height: 50px; outline: none; resize: vertical; }
+  .cmd-box textarea:focus { border-color: #6c63ff; }
+  .output { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 10px; font-family: monospace; font-size: 12px; white-space: pre-wrap; max-height: 150px; overflow: auto; margin-top: 8px; display: none; color: #7ee787; }
+  .spinner { width: 14px; height: 14px; border: 2px solid #30363d; border-top-color: #6c63ff; border-radius: 50%; animation: spin .6s linear infinite; display: inline-block; vertical-align: middle; margin-right: 4px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { color: #f85149; font-size: 13px; padding: 12px; }
+  .waiting { display: flex; align-items: center; gap: 8px; color: #8b949e; font-size: 13px; padding: 12px; }
+  .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #tab-terminal, #tab-code, #tab-cmd { padding: 16px; }
+  .fullscreen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1000; background: #000; }
+  .fullscreen .desktop-frame { height: 100vh; }
+  .fullscreen .fs-bar { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 1001; padding: 8px 12px; background: rgba(0,0,0,0.7); }
+  .fullscreen #vncStatus, .fullscreen .tab-bar { display: none !important; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>DevOps Sandbox</h1>
+    <span class="sub" id="sandboxId">f01b089a-4bc4-4ea8-ab1d-ab8d8d3ab9fa</span>
+  <div id="statusBadge" class="status"><span class="status-dot"></span><span id="statusText">connecting</span></div>
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('desktop')">Desktop</button>
+    <button class="tab-btn" onclick="switchTab('terminal')">Terminal</button>
+    <button class="tab-btn" onclick="switchTab('code')">VS Code</button>
+    <button class="tab-btn" onclick="switchTab('cmd')">Run</button>
+  </div>
+</div>
+
+<div id="mainContent">
+  <div id="tab-desktop" class="tab-content active" style="height:calc(100vh - 48px)">
+    <div id="vncStatus" class="waiting"><span class="spinner"></span> Starting desktop...</div>
+    <div id="vncContainer" class="desktop-frame" style="display:none">
+      <div style="display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 12px;background:#161b22;border-bottom:1px solid #30363d;">
+        <span style="font-size:11px;color:#8b949e;">Desktop</span>
+        <button class="btn btn-outline" onclick="toggleFullscreen()" style="font-size:11px;padding:4px 10px;">Fullscreen</button>
+      </div>
+      <iframe id="vncIframe" allow="clipboard-read; clipboard-write" sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
+    </div>
+  </div>
+
+  <div id="tab-terminal" class="tab-content" style="display:none">
+    <p style="color:#8b949e;font-size:13px;margin-bottom:10px">
+      Daytona terminal. Opens in a new tab with a signed URL that bypasses auth.
+    </p>
+    <div class="flex">
+      <a id="linkTerminal" class="btn btn-primary" target="_blank">Open Terminal</a>
+    </div>
+  </div>
+
+  <div id="tab-code" class="tab-content" style="display:none">
+    <p style="color:#8b949e;font-size:13px;margin-bottom:10px">
+      Screen recordings captured from the desktop.
+    </p>
+    <iframe id="codeIframe" style="width:100%;height:100%;border:1px solid #30363d;border-radius:8px;background:#000;"></iframe>
+  </div>
+
+  <div id="tab-cmd" class="tab-content" style="display:none">
+    <div class="cmd-box">
+      <textarea id="cmdInput" placeholder="e.g. nvim --version; which python; ls /root"></textarea>
+      <div id="cmdOutput" class="output"></div>
+      <button class="btn btn-success" id="runBtn" style="margin-top:8px" onclick="runCommand()">Run</button>
+    </div>
+  </div>
+</div>
+
+<div id="waiting" class="waiting" style="display:none"><span class="spinner"></span> waiting...</div>
+<div id="error" class="error" style="display:none"></div>
+
+<script>
+const SANDBOX_ID = 'f01b089a-4bc4-4ea8-ab1d-ab8d8d3ab9fa';
+
+async function dton(path, opts = {}) {
+  const res = await fetch('/api' + path, { ...opts, headers: { 'Content-Type': 'application/json', ...opts.headers } });
+  if (!res.ok) throw new Error(`DTON ${res.status}: ${(await res.text().catch(() => res.statusText)).slice(0, 200)}`);
+  return res.json();
+}
+
+async function toolbox(path, method = 'POST', body) {
+  const res = await fetch('/toolbox' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!res.ok) throw new Error(`Toolbox ${res.status}: ${(await res.text()).slice(0, 500)}`);
+  const text = await res.text();
+  try { return JSON.parse(text); } catch { return text; }
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase().includes(name) || (name === 'cmd' && b.textContent.includes('Run'))));
+  document.querySelectorAll('.tab-content').forEach(c => { c.style.display = c.id === 'tab-' + name ? '' : 'none'; });
+  if (name === 'desktop') initDesktop();
+}
+
+function toggleFullscreen() {
+  const c = document.getElementById('tab-desktop');
+  c.classList.toggle('fullscreen');
+  if (c.classList.contains('fullscreen')) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = '';
+  }
+}
+
+async function initDesktop() {
+  const container = document.getElementById('vncContainer');
+  const status = document.getElementById('vncStatus');
+  if (container.style.display !== 'none') return;
+  try {
+    status.style.display = 'none';
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    document.getElementById('vncIframe').src = '/vnc/viewer.html?sandboxId=' + SANDBOX_ID + '&port=5900&scale=true';
+  } catch (e) {
+    status.innerHTML = '<span style="color:#f85149">Failed: ' + e.message + '</span>';
+  }
+}
+
+function setStatus(state) {
+  document.getElementById('statusBadge').className = 'status status-' + state;
+  document.getElementById('statusText').textContent = state;
+}
+
+function showError(msg) {
+  document.getElementById('error').textContent = msg;
+  document.getElementById('error').style.display = 'block';
+}
+
+async function connect() {
+  document.getElementById('error').style.display = 'none';
+  setStatus('connecting');
+  try {
+    const list = await dton('/sandbox');
+    const sb = (Array.isArray(list) ? list : list.items || []).find(s => s.id === SANDBOX_ID);
+    if (!sb) { setStatus('notfound'); showError('Sandbox not found'); return; }
+    const state = sb.state || 'unknown';
+    if (state === 'started') {
+      setStatus('running');
+      showReady();
+    } else if (state === 'stopped') {
+      setStatus('starting');
+      document.getElementById('waiting').style.display = 'block';
+      await dton('/sandbox/' + SANDBOX_ID + '/start', { method: 'POST' });
+      pollUntilRunning();
+    } else {
+      setStatus(state);
+      document.getElementById('waiting').style.display = 'block';
+      setTimeout(connect, 3000);
+    }
+  } catch (e) {
+    setStatus('error');
+    showError(e.message);
+  }
+}
+
+async function pollUntilRunning() {
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    try {
+      const list = await dton('/sandbox');
+      const sb = (Array.isArray(list) ? list : list.items || []).find(s => s.id === SANDBOX_ID);
+      if (sb && sb.state === 'started') {
+        setStatus('running');
+        document.getElementById('waiting').style.display = 'none';
+        showReady();
+        return;
+      }
+    } catch (_) {}
+  }
+  showError('Timed out waiting for sandbox to start');
+}
+
+async function showReady() {
+  document.getElementById('waiting').style.display = 'none';
+  try {
+    const [tResp, codeResp] = await Promise.all([
+      fetch('/api/signed-url/' + SANDBOX_ID + '/22222'),
+      fetch('/api/signed-url/' + SANDBOX_ID + '/33333')
+    ]);
+    const tData = await tResp.json();
+    const cData = await codeResp.json();
+    if (tData.token) document.getElementById('linkTerminal').href = 'https://22222-' + tData.token + '.box.zaby.io';
+    if (cData.token) document.getElementById('codeIframe').src = 'https://33333-' + cData.token + '.box.zaby.io';
+  } catch (_) {}
+  document.getElementById('cmdInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runCommand(); }
+  });
+  initDesktop();
+}
+
+async function runCommand() {
+  const cmd = document.getElementById('cmdInput').value.trim();
+  if (!cmd) return;
+  const btn = document.getElementById('runBtn');
+  const out = document.getElementById('cmdOutput');
+  btn.disabled = true;
+  out.style.display = 'block';
+  out.textContent = '$ ' + cmd + '\nRunning...';
+  try {
+    const data = await toolbox('/' + SANDBOX_ID + '/process/execute', 'POST', { command: 'cd /root; ' + cmd, cwd: '/root', timeout: 120 });
+    const result = data.result || data.stdout || JSON.stringify(data, null, 2);
+    out.textContent = '$ ' + cmd + '\n' + (result || '(empty)') + (data.exitCode !== undefined && data.exitCode !== 0 ? '\n[exit code: ' + data.exitCode + ']' : '');
+  } catch (e) {
+    out.textContent = '$ ' + cmd + '\nERROR: ' + e.message;
+  }
+  btn.disabled = false;
+}
+
+connect();
+</script>
+</body>
+</html>
